@@ -8,6 +8,8 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from modelos.persona import Persona
+from modelos.enums import TipoContrato, TituloAcademico
+from modelos.excepciones import DatoInvalidoError
 
 if TYPE_CHECKING:
     from modelos.curso import Curso
@@ -20,8 +22,7 @@ class Profesor(Persona):
     título académico y tipo de contrato.
     """
 
-    TIPOS_CONTRATO_VALIDOS = ("tiempo_completo", "medio_tiempo", "catedratico")
-    TITULOS_VALIDOS = ("licenciatura", "maestria", "doctorado", "posdoctorado")
+    # Se usarán Enums: TipoContrato y TituloAcademico
 
     def __init__(
         self,
@@ -62,7 +63,7 @@ class Profesor(Persona):
     @codigo_empleado.setter
     def codigo_empleado(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El código de empleado no puede estar vacío.")
+            raise DatoInvalidoError("El código de empleado no puede estar vacío.")
         self._codigo_empleado = valor.strip()
 
     @property
@@ -73,7 +74,7 @@ class Profesor(Persona):
     @especialidad.setter
     def especialidad(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("La especialidad no puede estar vacía.")
+            raise DatoInvalidoError("La especialidad no puede estar vacía.")
         self._especialidad = valor.strip()
 
     @property
@@ -82,14 +83,17 @@ class Profesor(Persona):
         return self._titulo_academico
 
     @titulo_academico.setter
-    def titulo_academico(self, valor: str) -> None:
-        valor = valor.strip().lower()
-        if valor not in self.TITULOS_VALIDOS:
-            raise ValueError(
-                f"Título académico '{valor}' no válido. "
-                f"Títulos permitidos: {', '.join(self.TITULOS_VALIDOS)}"
-            )
-        self._titulo_academico = valor
+    def titulo_academico(self, valor: str | TituloAcademico) -> None:
+        if isinstance(valor, str):
+            valor = valor.strip().lower()
+            try:
+                valor = TituloAcademico(valor)
+            except ValueError:
+                raise DatoInvalidoError(
+                    f"Título académico '{valor}' no válido. "
+                    f"Títulos permitidos: {', '.join(e.value for e in TituloAcademico)}"
+                )
+        self._titulo_academico = valor.value
 
     @property
     def tipo_contrato(self) -> str:
@@ -97,14 +101,17 @@ class Profesor(Persona):
         return self._tipo_contrato
 
     @tipo_contrato.setter
-    def tipo_contrato(self, valor: str) -> None:
-        valor = valor.strip().lower()
-        if valor not in self.TIPOS_CONTRATO_VALIDOS:
-            raise ValueError(
-                f"Tipo de contrato '{valor}' no válido. "
-                f"Tipos permitidos: {', '.join(self.TIPOS_CONTRATO_VALIDOS)}"
-            )
-        self._tipo_contrato = valor
+    def tipo_contrato(self, valor: str | TipoContrato) -> None:
+        if isinstance(valor, str):
+            valor = valor.strip().lower()
+            try:
+                valor = TipoContrato(valor)
+            except ValueError:
+                raise DatoInvalidoError(
+                    f"Tipo de contrato '{valor}' no válido. "
+                    f"Tipos permitidos: {', '.join(e.value for e in TipoContrato)}"
+                )
+        self._tipo_contrato = valor.value
 
     @property
     def cursos_asignados(self) -> list["Curso"]:
@@ -116,7 +123,8 @@ class Profesor(Persona):
     def asignar_curso(self, curso: "Curso") -> None:
         """Asigna un curso al profesor."""
         if curso in self._cursos_asignados:
-            raise ValueError(
+            from modelos.excepciones import ReglaNegocioError
+            raise ReglaNegocioError(
                 f"El curso '{curso.codigo_curso}' ya está asignado al profesor."
             )
         self._cursos_asignados.append(curso)
@@ -124,7 +132,8 @@ class Profesor(Persona):
     def remover_curso(self, curso: "Curso") -> None:
         """Remueve un curso de la lista de cursos asignados."""
         if curso not in self._cursos_asignados:
-            raise ValueError(
+            from modelos.excepciones import ReglaNegocioError
+            raise ReglaNegocioError(
                 f"El curso '{curso.codigo_curso}' no está asignado al profesor."
             )
         self._cursos_asignados.remove(curso)

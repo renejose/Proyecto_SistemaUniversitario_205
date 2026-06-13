@@ -8,6 +8,8 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from modelos.calificacion import Calificacion
+from modelos.enums import EstadoInscripcion
+from modelos.excepciones import DatoInvalidoError, TransicionEstadoError
 
 if TYPE_CHECKING:
     from modelos.estudiante import Estudiante
@@ -21,7 +23,7 @@ class Inscripcion:
     la nota final ponderada.
     """
 
-    ESTADOS_VALIDOS = ("activa", "retirada", "aprobada", "reprobada")
+    # EstadoInscripcion se usa en lugar de ESTADOS_VALIDOS
     NOTA_MINIMA_APROBACION = 6.0
 
     def __init__(
@@ -39,9 +41,6 @@ class Inscripcion:
         self.estado = estado  # Usa setter con validación
         self._calificaciones: list[Calificacion] = []
 
-        # Registrar la inscripción en el curso
-        curso.agregar_inscripcion(self)
-
     # --- Propiedades ---
 
     @property
@@ -52,7 +51,7 @@ class Inscripcion:
     @codigo.setter
     def codigo(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El código de inscripción no puede estar vacío.")
+            raise DatoInvalidoError("El código de inscripción no puede estar vacío.")
         self._codigo = valor.strip()
 
     @property
@@ -76,14 +75,17 @@ class Inscripcion:
         return self._estado
 
     @estado.setter
-    def estado(self, valor: str) -> None:
-        valor = valor.strip().lower()
-        if valor not in self.ESTADOS_VALIDOS:
-            raise ValueError(
-                f"Estado '{valor}' no válido. "
-                f"Estados permitidos: {', '.join(self.ESTADOS_VALIDOS)}"
-            )
-        self._estado = valor
+    def estado(self, valor: str | EstadoInscripcion) -> None:
+        if isinstance(valor, str):
+            valor = valor.strip().lower()
+            try:
+                valor = EstadoInscripcion(valor)
+            except ValueError:
+                raise DatoInvalidoError(
+                    f"Estado '{valor}' no válido. "
+                    f"Estados permitidos: {', '.join(e.value for e in EstadoInscripcion)}"
+                )
+        self._estado = valor.value
 
     @property
     def calificaciones(self) -> list[Calificacion]:
@@ -99,7 +101,7 @@ class Inscripcion:
         """
         porcentaje_actual = sum(c.porcentaje for c in self._calificaciones)
         if porcentaje_actual + calificacion.porcentaje > 100:
-            raise ValueError(
+            raise DatoInvalidoError(
                 f"No se puede agregar la calificación. "
                 f"Porcentaje actual: {porcentaje_actual}%, "
                 f"intentando agregar: {calificacion.porcentaje}%. "
@@ -130,15 +132,15 @@ class Inscripcion:
         Finaliza la inscripción estableciendo el estado según la nota obtenida.
         """
         if self.esta_aprobada():
-            self._estado = "aprobada"
+            self._estado = EstadoInscripcion.APROBADA.value
         else:
-            self._estado = "reprobada"
+            self._estado = EstadoInscripcion.REPROBADA.value
 
     def retirar(self) -> None:
         """Retira al estudiante del curso."""
-        if self._estado != "activa":
-            raise ValueError("Solo se pueden retirar inscripciones activas.")
-        self._estado = "retirada"
+        if self._estado != EstadoInscripcion.ACTIVA.value:
+            raise TransicionEstadoError("Solo se pueden retirar inscripciones activas.")
+        self._estado = EstadoInscripcion.RETIRADA.value
 
     def obtener_porcentaje_evaluado(self) -> float:
         """Retorna el porcentaje total evaluado hasta el momento."""

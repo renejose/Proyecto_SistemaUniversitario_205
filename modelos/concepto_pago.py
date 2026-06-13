@@ -2,6 +2,11 @@
 Módulo que define la clase ConceptoPago.
 """
 
+from decimal import Decimal
+
+from modelos.enums import TipoConceptoPago
+from modelos.excepciones import DatoInvalidoError, MontoInvalidoError
+
 
 class ConceptoPago:
     """
@@ -9,15 +14,15 @@ class ConceptoPago:
     Define qué se está cobrando y su monto base de referencia.
     """
 
-    TIPOS_VALIDOS = ("matricula", "mensualidad", "laboratorio", "biblioteca", "graduacion", "otro")
+    # TipoConceptoPago se usará en lugar de TIPOS_VALIDOS
 
     def __init__(
         self,
         codigo: str,
         nombre: str,
         descripcion: str,
-        monto_base: float,
-        tipo: str = "otro"
+        monto_base: float | Decimal,
+        tipo: str | TipoConceptoPago = TipoConceptoPago.OTRO
     ) -> None:
         self._codigo = codigo
         self._nombre = nombre
@@ -35,7 +40,7 @@ class ConceptoPago:
     @codigo.setter
     def codigo(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El código del concepto no puede estar vacío.")
+            raise DatoInvalidoError("El código del concepto no puede estar vacío.")
         self._codigo = valor.strip()
 
     @property
@@ -46,7 +51,7 @@ class ConceptoPago:
     @nombre.setter
     def nombre(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El nombre del concepto no puede estar vacío.")
+            raise DatoInvalidoError("El nombre del concepto no puede estar vacío.")
         self._nombre = valor.strip()
 
     @property
@@ -59,15 +64,16 @@ class ConceptoPago:
         self._descripcion = valor.strip()
 
     @property
-    def monto_base(self) -> float:
+    def monto_base(self) -> Decimal:
         """Monto base de referencia para este concepto."""
         return self._monto_base
 
     @monto_base.setter
-    def monto_base(self, valor: float) -> None:
-        if valor < 0:
-            raise ValueError(f"El monto base no puede ser negativo. Valor recibido: {valor}")
-        self._monto_base = float(valor)
+    def monto_base(self, valor: float | Decimal) -> None:
+        valor_decimal = Decimal(str(valor))
+        if valor_decimal < 0:
+            raise MontoInvalidoError(f"El monto base no puede ser negativo. Valor recibido: {valor_decimal}")
+        self._monto_base = valor_decimal
 
     @property
     def tipo(self) -> str:
@@ -75,14 +81,17 @@ class ConceptoPago:
         return self._tipo
 
     @tipo.setter
-    def tipo(self, valor: str) -> None:
-        valor = valor.strip().lower()
-        if valor not in self.TIPOS_VALIDOS:
-            raise ValueError(
-                f"Tipo de concepto '{valor}' no válido. "
-                f"Tipos permitidos: {', '.join(self.TIPOS_VALIDOS)}"
-            )
-        self._tipo = valor
+    def tipo(self, valor: str | TipoConceptoPago) -> None:
+        if isinstance(valor, str):
+            valor = valor.strip().lower()
+            try:
+                valor = TipoConceptoPago(valor)
+            except ValueError:
+                raise DatoInvalidoError(
+                    f"Tipo de concepto '{valor}' no válido. "
+                    f"Tipos permitidos: {', '.join(e.value for e in TipoConceptoPago)}"
+                )
+        self._tipo = valor.value
 
     def __str__(self) -> str:
         return (

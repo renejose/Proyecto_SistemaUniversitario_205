@@ -4,6 +4,8 @@ Módulo que define la clase base Persona.
 
 from datetime import date
 
+from modelos.excepciones import DatoInvalidoError
+
 
 class Persona:
     """
@@ -39,7 +41,7 @@ class Persona:
     @nombre.setter
     def nombre(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El nombre no puede estar vacío.")
+            raise DatoInvalidoError("El nombre no puede estar vacío.")
         self._nombre = valor.strip()
 
     @property
@@ -50,7 +52,7 @@ class Persona:
     @apellido.setter
     def apellido(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El apellido no puede estar vacío.")
+            raise DatoInvalidoError("El apellido no puede estar vacío.")
         self._apellido = valor.strip()
 
     @property
@@ -61,7 +63,7 @@ class Persona:
     @documento_identidad.setter
     def documento_identidad(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El documento de identidad no puede estar vacío.")
+            raise DatoInvalidoError("El documento de identidad no puede estar vacío.")
         self._documento_identidad = valor.strip()
 
     @property
@@ -72,7 +74,7 @@ class Persona:
     @email.setter
     def email(self, valor: str) -> None:
         if not valor or "@" not in valor:
-            raise ValueError(f"El email '{valor}' no es válido. Debe contener '@'.")
+            raise DatoInvalidoError(f"El email '{valor}' no es válido. Debe contener '@'.")
         self._email = valor.strip()
 
     @property
@@ -83,7 +85,7 @@ class Persona:
     @fecha_nacimiento.setter
     def fecha_nacimiento(self, valor: date) -> None:
         if valor > date.today():
-            raise ValueError("La fecha de nacimiento no puede ser futura.")
+            raise DatoInvalidoError("La fecha de nacimiento no puede ser futura.")
         self._fecha_nacimiento = valor
 
     @property

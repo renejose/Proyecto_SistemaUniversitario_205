@@ -3,6 +3,8 @@ Módulo que define la clase Calificacion.
 """
 
 from datetime import date
+from modelos.enums import TipoCalificacion
+from modelos.excepciones import DatoInvalidoError
 
 
 class Calificacion:
@@ -12,7 +14,7 @@ class Calificacion:
     fecha y descripción.
     """
 
-    TIPOS_VALIDOS = ("parcial", "final", "tarea", "proyecto", "laboratorio", "quiz")
+    # TipoCalificacion se usará en lugar de TIPOS_VALIDOS
 
     def __init__(
         self,
@@ -25,7 +27,7 @@ class Calificacion:
         self.tipo = tipo  # Usa setter con validación
         self.nota = nota  # Usa setter con validación
         self.porcentaje = porcentaje  # Usa setter con validación
-        self._fecha = fecha
+        self.fecha = fecha  # Usa setter con validación
         self._descripcion = descripcion
 
     # --- Propiedades ---
@@ -36,14 +38,17 @@ class Calificacion:
         return self._tipo
 
     @tipo.setter
-    def tipo(self, valor: str) -> None:
-        valor = valor.strip().lower()
-        if valor not in self.TIPOS_VALIDOS:
-            raise ValueError(
-                f"Tipo de calificación '{valor}' no válido. "
-                f"Tipos permitidos: {', '.join(self.TIPOS_VALIDOS)}"
-            )
-        self._tipo = valor
+    def tipo(self, valor: str | TipoCalificacion) -> None:
+        if isinstance(valor, str):
+            valor = valor.strip().lower()
+            try:
+                valor = TipoCalificacion(valor)
+            except ValueError:
+                raise DatoInvalidoError(
+                    f"Tipo de calificación '{valor}' no válido. "
+                    f"Tipos permitidos: {', '.join(e.value for e in TipoCalificacion)}"
+                )
+        self._tipo = valor.value
 
     @property
     def nota(self) -> float:
@@ -53,7 +58,7 @@ class Calificacion:
     @nota.setter
     def nota(self, valor: float) -> None:
         if not (0 <= valor <= 10):
-            raise ValueError(f"La nota debe estar entre 0 y 10. Valor recibido: {valor}")
+            raise DatoInvalidoError(f"La nota debe estar entre 0 y 10. Valor recibido: {valor}")
         self._nota = float(valor)
 
     @property
@@ -64,7 +69,7 @@ class Calificacion:
     @porcentaje.setter
     def porcentaje(self, valor: float) -> None:
         if not (0 < valor <= 100):
-            raise ValueError(
+            raise DatoInvalidoError(
                 f"El porcentaje debe estar entre 0 (exclusivo) y 100. Valor recibido: {valor}"
             )
         self._porcentaje = float(valor)
@@ -76,6 +81,8 @@ class Calificacion:
 
     @fecha.setter
     def fecha(self, valor: date) -> None:
+        if valor > date.today():
+            raise DatoInvalidoError("La fecha de evaluación no puede ser futura.")
         self._fecha = valor
 
     @property

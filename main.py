@@ -14,6 +14,7 @@ Ejecutar: python3 main.py
 """
 
 from datetime import date, time
+from decimal import Decimal
 
 from modelos import (
     Estudiante,
@@ -214,6 +215,7 @@ def main() -> None:
         periodo=periodo,
         cupo_maximo=35
     )
+    prof_garcia.asignar_curso(curso_calculo)
 
     curso_prog = Curso(
         codigo_curso="SIS101-A",
@@ -224,6 +226,7 @@ def main() -> None:
         periodo=periodo,
         cupo_maximo=25
     )
+    prof_martinez.asignar_curso(curso_prog)
 
     curso_bd = Curso(
         codigo_curso="SIS201-A",
@@ -234,6 +237,7 @@ def main() -> None:
         periodo=periodo,
         cupo_maximo=25
     )
+    prof_lopez.asignar_curso(curso_bd)
 
     print(curso_calculo)
     print(curso_prog)
@@ -283,6 +287,7 @@ def main() -> None:
         periodo=periodo,
         fecha_matricula=date(2026, 2, 20)
     )
+    est_juan.agregar_matricula(mat_juan)
 
     # Inscribir a Juan en cursos
     insc_juan_calculo = Inscripcion(
@@ -291,6 +296,7 @@ def main() -> None:
         curso=curso_calculo,
         fecha_inscripcion=date(2026, 2, 20)
     )
+    curso_calculo.agregar_inscripcion(insc_juan_calculo)
     mat_juan.agregar_inscripcion(insc_juan_calculo)
 
     insc_juan_prog = Inscripcion(
@@ -299,6 +305,7 @@ def main() -> None:
         curso=curso_prog,
         fecha_inscripcion=date(2026, 2, 20)
     )
+    curso_prog.agregar_inscripcion(insc_juan_prog)
     mat_juan.agregar_inscripcion(insc_juan_prog)
 
     insc_juan_bd = Inscripcion(
@@ -307,6 +314,7 @@ def main() -> None:
         curso=curso_bd,
         fecha_inscripcion=date(2026, 2, 20)
     )
+    curso_bd.agregar_inscripcion(insc_juan_bd)
     mat_juan.agregar_inscripcion(insc_juan_bd)
 
     # Calcular costo (costo por crédito: $150)
@@ -326,6 +334,7 @@ def main() -> None:
         periodo=periodo,
         fecha_matricula=date(2026, 2, 21)
     )
+    est_maria.agregar_matricula(mat_maria)
 
     insc_maria_calculo = Inscripcion(
         codigo="INS-004",
@@ -333,6 +342,7 @@ def main() -> None:
         curso=curso_calculo,
         fecha_inscripcion=date(2026, 2, 21)
     )
+    curso_calculo.agregar_inscripcion(insc_maria_calculo)
     mat_maria.agregar_inscripcion(insc_maria_calculo)
 
     insc_maria_prog = Inscripcion(
@@ -341,6 +351,7 @@ def main() -> None:
         curso=curso_prog,
         fecha_inscripcion=date(2026, 2, 21)
     )
+    curso_prog.agregar_inscripcion(insc_maria_prog)
     mat_maria.agregar_inscripcion(insc_maria_prog)
 
     mat_maria.calcular_costo_total(costo_por_credito)
@@ -366,7 +377,7 @@ def main() -> None:
         Calificacion("tarea", 9.0, 10, date(2026, 5, 1), "Tareas del semestre")
     )
     insc_juan_calculo.agregar_calificacion(
-        Calificacion("final", 8.0, 30, date(2026, 7, 1), "Examen Final")
+        Calificacion("final", 8.0, 30, date(2026, 6, 10), "Examen Final")
     )
 
     # Calificaciones de Juan en Programación
@@ -380,7 +391,7 @@ def main() -> None:
         Calificacion("laboratorio", 8.5, 15, date(2026, 5, 15), "Prácticas de Lab")
     )
     insc_juan_prog.agregar_calificacion(
-        Calificacion("final", 8.0, 25, date(2026, 7, 5), "Examen Final")
+        Calificacion("final", 8.0, 25, date(2026, 6, 5), "Examen Final")
     )
 
     # Calificaciones de Juan en Bases de Datos
@@ -391,7 +402,7 @@ def main() -> None:
         Calificacion("proyecto", 8.5, 40, date(2026, 6, 10), "Proyecto de BD")
     )
     insc_juan_bd.agregar_calificacion(
-        Calificacion("final", 7.0, 30, date(2026, 7, 8), "Examen Final")
+        Calificacion("final", 7.0, 30, date(2026, 6, 11), "Examen Final")
     )
 
     # Calificaciones de María en Cálculo
@@ -405,7 +416,7 @@ def main() -> None:
         Calificacion("tarea", 10.0, 10, date(2026, 5, 1), "Tareas del semestre")
     )
     insc_maria_calculo.agregar_calificacion(
-        Calificacion("final", 9.0, 30, date(2026, 7, 1), "Examen Final")
+        Calificacion("final", 9.0, 30, date(2026, 6, 10), "Examen Final")
     )
 
     # Calificaciones de María en Programación
@@ -419,7 +430,7 @@ def main() -> None:
         Calificacion("laboratorio", 9.5, 15, date(2026, 5, 15), "Prácticas de Lab")
     )
     insc_maria_prog.agregar_calificacion(
-        Calificacion("final", 9.5, 25, date(2026, 7, 5), "Examen Final")
+        Calificacion("final", 9.5, 25, date(2026, 6, 5), "Examen Final")
     )
 
     # Finalizar inscripciones
@@ -481,35 +492,38 @@ def main() -> None:
         numero_recibo="REC-001",
         estudiante=est_juan,
         concepto=concepto_matricula,
-        monto=1000.0,
+        monto=Decimal("1000.0"),
         metodo_pago="transferencia",
         matricula=mat_juan,
         fecha_pago=date(2026, 2, 22),
         referencia="TRF-2026-00001"
     )
+    mat_juan.agregar_pago(pago1_juan)
     pago1_juan.aprobar()
 
     pago2_juan = Pago(
         numero_recibo="REC-002",
         estudiante=est_juan,
         concepto=concepto_matricula,
-        monto=950.0,  # Segundo abono para completar matrícula
+        monto=Decimal("950.0"),  # Segundo abono para completar matrícula
         metodo_pago="tarjeta",
         matricula=mat_juan,
         fecha_pago=date(2026, 3, 5),
         referencia="TAR-2026-00001"
     )
+    mat_juan.agregar_pago(pago2_juan)
     pago2_juan.aprobar()
 
     pago_lab_juan = Pago(
         numero_recibo="REC-003",
         estudiante=est_juan,
         concepto=concepto_laboratorio,
-        monto=200.0,
+        monto=Decimal("200.0"),
         metodo_pago="efectivo",
         matricula=mat_juan,
         fecha_pago=date(2026, 3, 1)
     )
+    mat_juan.agregar_pago(pago_lab_juan)
     pago_lab_juan.aprobar()
 
     # Pagos de María
@@ -517,23 +531,25 @@ def main() -> None:
         numero_recibo="REC-004",
         estudiante=est_maria,
         concepto=concepto_matricula,
-        monto=1350.0,  # Pago completo de matrícula
+        monto=Decimal("1350.0"),  # Pago completo de matrícula
         metodo_pago="transferencia",
         matricula=mat_maria,
         fecha_pago=date(2026, 2, 23),
         referencia="TRF-2026-00002"
     )
+    mat_maria.agregar_pago(pago1_maria)
     pago1_maria.aprobar()
 
     pago_bib_maria = Pago(
         numero_recibo="REC-005",
         estudiante=est_maria,
         concepto=concepto_biblioteca,
-        monto=100.0,
+        monto=Decimal("100.0"),
         metodo_pago="efectivo",
         matricula=mat_maria,
         fecha_pago=date(2026, 3, 2)
     )
+    mat_maria.agregar_pago(pago_bib_maria)
     pago_bib_maria.aprobar()
 
     print("--- Pagos de Juan ---")

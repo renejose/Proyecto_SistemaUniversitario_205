@@ -41,9 +41,6 @@ class Curso:
         self.cupo_maximo = cupo_maximo  # Usa setter con validación
         self._inscripciones: list[Inscripcion] = []
 
-        # Registrar el curso en el profesor
-        profesor.asignar_curso(self)
-
     # --- Propiedades ---
 
     @property

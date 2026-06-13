@@ -8,6 +8,8 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from modelos.persona import Persona
+from modelos.enums import EstadoPersona
+from modelos.excepciones import DatoInvalidoError
 
 if TYPE_CHECKING:
     from modelos.matricula import Matricula
@@ -20,7 +22,7 @@ class Estudiante(Persona):
     carrera, estado y la lista de matrículas por periodo.
     """
 
-    ESTADOS_VALIDOS = ("activo", "inactivo", "graduado", "suspendido")
+    # Se usará EstadoPersona en lugar de tupla de strings
 
     def __init__(
         self,
@@ -61,7 +63,7 @@ class Estudiante(Persona):
     @matricula.setter
     def matricula(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("La matrícula no puede estar vacía.")
+            raise DatoInvalidoError("La matrícula no puede estar vacía.")
         self._matricula = valor.strip()
 
     @property
@@ -81,7 +83,7 @@ class Estudiante(Persona):
     @carrera.setter
     def carrera(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("La carrera no puede estar vacía.")
+            raise DatoInvalidoError("La carrera no puede estar vacía.")
         self._carrera = valor.strip()
 
     @property
@@ -90,14 +92,17 @@ class Estudiante(Persona):
         return self._estado
 
     @estado.setter
-    def estado(self, valor: str) -> None:
-        valor = valor.strip().lower()
-        if valor not in self.ESTADOS_VALIDOS:
-            raise ValueError(
-                f"Estado '{valor}' no válido. "
-                f"Estados permitidos: {', '.join(self.ESTADOS_VALIDOS)}"
-            )
-        self._estado = valor
+    def estado(self, valor: str | EstadoPersona) -> None:
+        if isinstance(valor, str):
+            valor = valor.strip().lower()
+            try:
+                valor = EstadoPersona(valor)
+            except ValueError:
+                raise DatoInvalidoError(
+                    f"Estado '{valor}' no válido. "
+                    f"Estados permitidos: {', '.join(e.value for e in EstadoPersona)}"
+                )
+        self._estado = valor.value
 
     @property
     def matriculas(self) -> list["Matricula"]:
@@ -138,17 +143,19 @@ class Estudiante(Persona):
         Verifica si el estudiante está al día con sus pagos.
         Retorna True si todas las matrículas activas están pagadas.
         """
+        from modelos.enums import EstadoMatricula
         for mat in self._matriculas:
-            if mat.estado == "activa" and not mat.esta_pagada():
+            if mat.estado == EstadoMatricula.ACTIVA.value and not mat.esta_pagada():
                 return False
         return True
 
     def obtener_total_creditos_aprobados(self) -> int:
         """Calcula el total de créditos aprobados por el estudiante."""
+        from modelos.enums import EstadoInscripcion
         total = 0
         for mat in self._matriculas:
             for inscripcion in mat.inscripciones:
-                if inscripcion.estado == "aprobada":
+                if inscripcion.estado == EstadoInscripcion.APROBADA.value:
                     total += inscripcion.curso.materia.creditos
         return total
 

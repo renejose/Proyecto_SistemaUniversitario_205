@@ -4,6 +4,9 @@ Módulo que define la clase PeriodoAcademico.
 
 from datetime import date
 
+from modelos.enums import EstadoPeriodo
+from modelos.excepciones import DatoInvalidoError, TransicionEstadoError
+
 
 class PeriodoAcademico:
     """
@@ -11,7 +14,7 @@ class PeriodoAcademico:
     dentro del calendario universitario.
     """
 
-    ESTADOS_VALIDOS = ("planificacion", "activo", "finalizado")
+    # EstadoPeriodo se usará en lugar de ESTADOS_VALIDOS
 
     def __init__(
         self,
@@ -19,7 +22,7 @@ class PeriodoAcademico:
         nombre: str,
         fecha_inicio: date,
         fecha_fin: date,
-        estado: str = "planificacion"
+        estado: str | EstadoPeriodo = EstadoPeriodo.PLANIFICACION
     ) -> None:
         self._codigo = codigo
         self._nombre = nombre
@@ -38,7 +41,7 @@ class PeriodoAcademico:
     @codigo.setter
     def codigo(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El código del periodo no puede estar vacío.")
+            raise DatoInvalidoError("El código del periodo no puede estar vacío.")
         self._codigo = valor.strip()
 
     @property
@@ -49,7 +52,7 @@ class PeriodoAcademico:
     @nombre.setter
     def nombre(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El nombre del periodo no puede estar vacío.")
+            raise DatoInvalidoError("El nombre del periodo no puede estar vacío.")
         self._nombre = valor.strip()
 
     @property
@@ -80,21 +83,24 @@ class PeriodoAcademico:
         return self._estado
 
     @estado.setter
-    def estado(self, valor: str) -> None:
-        valor = valor.strip().lower()
-        if valor not in self.ESTADOS_VALIDOS:
-            raise ValueError(
-                f"Estado '{valor}' no válido. "
-                f"Estados permitidos: {', '.join(self.ESTADOS_VALIDOS)}"
-            )
-        self._estado = valor
+    def estado(self, valor: str | EstadoPeriodo) -> None:
+        if isinstance(valor, str):
+            valor = valor.strip().lower()
+            try:
+                valor = EstadoPeriodo(valor)
+            except ValueError:
+                raise DatoInvalidoError(
+                    f"Estado '{valor}' no válido. "
+                    f"Estados permitidos: {', '.join(e.value for e in EstadoPeriodo)}"
+                )
+        self._estado = valor.value
 
     # --- Métodos ---
 
     def _validar_fechas(self) -> None:
         """Valida que la fecha de inicio sea anterior a la fecha de fin."""
         if self._fecha_inicio >= self._fecha_fin:
-            raise ValueError(
+            raise DatoInvalidoError(
                 f"La fecha de inicio ({self._fecha_inicio}) debe ser anterior "
                 f"a la fecha de fin ({self._fecha_fin})."
             )
@@ -105,19 +111,19 @@ class PeriodoAcademico:
 
     def esta_activo(self) -> bool:
         """Verifica si el periodo está actualmente activo."""
-        return self._estado == "activo"
+        return self._estado == EstadoPeriodo.ACTIVO.value
 
     def activar(self) -> None:
         """Cambia el estado del periodo a activo."""
-        if self._estado == "finalizado":
-            raise ValueError("No se puede activar un periodo que ya fue finalizado.")
-        self._estado = "activo"
+        if self._estado == EstadoPeriodo.FINALIZADO.value:
+            raise TransicionEstadoError("No se puede activar un periodo que ya fue finalizado.")
+        self._estado = EstadoPeriodo.ACTIVO.value
 
     def finalizar(self) -> None:
         """Cambia el estado del periodo a finalizado."""
-        if self._estado != "activo":
-            raise ValueError("Solo se puede finalizar un periodo activo.")
-        self._estado = "finalizado"
+        if self._estado != EstadoPeriodo.ACTIVO.value:
+            raise TransicionEstadoError("Solo se puede finalizar un periodo activo.")
+        self._estado = EstadoPeriodo.FINALIZADO.value
 
     def __str__(self) -> str:
         return (

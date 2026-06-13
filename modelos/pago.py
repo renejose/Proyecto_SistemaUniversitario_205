@@ -5,9 +5,12 @@ Módulo que define la clase Pago.
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from modelos.concepto_pago import ConceptoPago
+from modelos.enums import EstadoPago, MetodoPago
+from modelos.excepciones import DatoInvalidoError, MontoInvalidoError, TransicionEstadoError
 
 if TYPE_CHECKING:
     from modelos.estudiante import Estudiante
@@ -20,19 +23,18 @@ class Pago:
     Registra la transacción con su concepto, monto, método de pago y estado.
     """
 
-    ESTADOS_VALIDOS = ("pendiente", "aprobado", "rechazado", "anulado")
-    METODOS_PAGO_VALIDOS = ("efectivo", "tarjeta", "transferencia", "cheque")
+    # EstadoPago y MetodoPago se usarán en lugar de tuplas de strings
 
     def __init__(
         self,
         numero_recibo: str,
         estudiante: "Estudiante",
         concepto: ConceptoPago,
-        monto: float,
-        metodo_pago: str,
+        monto: float | Decimal,
+        metodo_pago: str | MetodoPago,
         matricula: "Matricula | None" = None,
         fecha_pago: date | None = None,
-        estado: str = "pendiente",
+        estado: str | EstadoPago = EstadoPago.PENDIENTE,
         referencia: str = ""
     ) -> None:
         self._numero_recibo = numero_recibo
@@ -45,10 +47,6 @@ class Pago:
         self.estado = estado  # Usa setter con validación
         self._referencia = referencia
 
-        # Registrar el pago en la matrícula si existe
-        if matricula is not None:
-            matricula.agregar_pago(self)
-
     # --- Propiedades ---
 
     @property
@@ -59,7 +57,7 @@ class Pago:
     @numero_recibo.setter
     def numero_recibo(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El número de recibo no puede estar vacío.")
+            raise DatoInvalidoError("El número de recibo no puede estar vacío.")
         self._numero_recibo = valor.strip()
 
     @property
@@ -73,15 +71,16 @@ class Pago:
         return self._concepto
 
     @property
-    def monto(self) -> float:
+    def monto(self) -> Decimal:
         """Monto del pago."""
         return self._monto
 
     @monto.setter
-    def monto(self, valor: float) -> None:
-        if valor <= 0:
-            raise ValueError(f"El monto debe ser mayor a 0. Valor recibido: {valor}")
-        self._monto = float(valor)
+    def monto(self, valor: float | Decimal) -> None:
+        valor_decimal = Decimal(str(valor))
+        if valor_decimal <= 0:
+            raise MontoInvalidoError(f"El monto debe ser mayor a 0. Valor recibido: {valor_decimal}")
+        self._monto = valor_decimal
 
     @property
     def metodo_pago(self) -> str:
@@ -89,14 +88,17 @@ class Pago:
         return self._metodo_pago
 
     @metodo_pago.setter
-    def metodo_pago(self, valor: str) -> None:
-        valor = valor.strip().lower()
-        if valor not in self.METODOS_PAGO_VALIDOS:
-            raise ValueError(
-                f"Método de pago '{valor}' no válido. "
-                f"Métodos permitidos: {', '.join(self.METODOS_PAGO_VALIDOS)}"
-            )
-        self._metodo_pago = valor
+    def metodo_pago(self, valor: str | MetodoPago) -> None:
+        if isinstance(valor, str):
+            valor = valor.strip().lower()
+            try:
+                valor = MetodoPago(valor)
+            except ValueError:
+                raise DatoInvalidoError(
+                    f"Método de pago '{valor}' no válido. "
+                    f"Métodos permitidos: {', '.join(e.value for e in MetodoPago)}"
+                )
+        self._metodo_pago = valor.value
 
     @property
     def matricula(self) -> "Matricula | None":
@@ -114,14 +116,17 @@ class Pago:
         return self._estado
 
     @estado.setter
-    def estado(self, valor: str) -> None:
-        valor = valor.strip().lower()
-        if valor not in self.ESTADOS_VALIDOS:
-            raise ValueError(
-                f"Estado '{valor}' no válido. "
-                f"Estados permitidos: {', '.join(self.ESTADOS_VALIDOS)}"
-            )
-        self._estado = valor
+    def estado(self, valor: str | EstadoPago) -> None:
+        if isinstance(valor, str):
+            valor = valor.strip().lower()
+            try:
+                valor = EstadoPago(valor)
+            except ValueError:
+                raise DatoInvalidoError(
+                    f"Estado '{valor}' no válido. "
+                    f"Estados permitidos: {', '.join(e.value for e in EstadoPago)}"
+                )
+        self._estado = valor.value
 
     @property
     def referencia(self) -> str:
@@ -136,30 +141,30 @@ class Pago:
 
     def aprobar(self) -> None:
         """Aprueba el pago (cambia estado a aprobado)."""
-        if self._estado != "pendiente":
-            raise ValueError(
+        if self._estado != EstadoPago.PENDIENTE.value:
+            raise TransicionEstadoError(
                 f"Solo se pueden aprobar pagos pendientes. "
                 f"Estado actual: {self._estado}"
             )
-        self._estado = "aprobado"
+        self._estado = EstadoPago.APROBADO.value
 
     def rechazar(self) -> None:
         """Rechaza el pago."""
-        if self._estado != "pendiente":
-            raise ValueError(
+        if self._estado != EstadoPago.PENDIENTE.value:
+            raise TransicionEstadoError(
                 f"Solo se pueden rechazar pagos pendientes. "
                 f"Estado actual: {self._estado}"
             )
-        self._estado = "rechazado"
+        self._estado = EstadoPago.RECHAZADO.value
 
     def anular(self) -> None:
         """Anula un pago previamente aprobado."""
-        if self._estado != "aprobado":
-            raise ValueError(
+        if self._estado != EstadoPago.APROBADO.value:
+            raise TransicionEstadoError(
                 f"Solo se pueden anular pagos aprobados. "
                 f"Estado actual: {self._estado}"
             )
-        self._estado = "anulado"
+        self._estado = EstadoPago.ANULADO.value
 
     def __str__(self) -> str:
         matricula_str = self._matricula.codigo if self._matricula else "Sin matrícula"

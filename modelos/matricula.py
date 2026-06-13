@@ -13,6 +13,11 @@ if TYPE_CHECKING:
     from modelos.pago import Pago
     from modelos.periodo_academico import PeriodoAcademico
 
+from decimal import Decimal
+
+from modelos.enums import EstadoMatricula
+from modelos.excepciones import DatoInvalidoError, TransicionEstadoError
+
 
 class Matricula:
     """
@@ -21,7 +26,7 @@ class Matricula:
     de ese periodo y gestiona los pagos asociados.
     """
 
-    ESTADOS_VALIDOS = ("pendiente", "activa", "cancelada", "finalizada")
+    # EstadoMatricula se usa en lugar de ESTADOS_VALIDOS
 
     def __init__(
         self,
@@ -36,12 +41,9 @@ class Matricula:
         self._periodo = periodo
         self._fecha_matricula = fecha_matricula or date.today()
         self.estado = estado  # Usa setter con validación
-        self._costo_total: float = 0.0
+        self._costo_total: Decimal = Decimal('0.0')
         self._inscripciones: list[Inscripcion] = []
         self._pagos: list[Pago] = []
-
-        # Registrar la matrícula en el estudiante
-        estudiante.agregar_matricula(self)
 
     # --- Propiedades ---
 
@@ -53,7 +55,7 @@ class Matricula:
     @codigo.setter
     def codigo(self, valor: str) -> None:
         if not valor or not valor.strip():
-            raise ValueError("El código de matrícula no puede estar vacío.")
+            raise DatoInvalidoError("El código de matrícula no puede estar vacío.")
         self._codigo = valor.strip()
 
     @property
@@ -77,17 +79,20 @@ class Matricula:
         return self._estado
 
     @estado.setter
-    def estado(self, valor: str) -> None:
-        valor = valor.strip().lower()
-        if valor not in self.ESTADOS_VALIDOS:
-            raise ValueError(
-                f"Estado '{valor}' no válido. "
-                f"Estados permitidos: {', '.join(self.ESTADOS_VALIDOS)}"
-            )
-        self._estado = valor
+    def estado(self, valor: str | EstadoMatricula) -> None:
+        if isinstance(valor, str):
+            valor = valor.strip().lower()
+            try:
+                valor = EstadoMatricula(valor)
+            except ValueError:
+                raise DatoInvalidoError(
+                    f"Estado '{valor}' no válido. "
+                    f"Estados permitidos: {', '.join(e.value for e in EstadoMatricula)}"
+                )
+        self._estado = valor.value
 
     @property
-    def costo_total(self) -> float:
+    def costo_total(self) -> Decimal:
         """Costo total de la matrícula."""
         return self._costo_total
 
@@ -111,7 +116,7 @@ class Matricula:
         """Registra un pago asociado a esta matrícula."""
         self._pagos.append(pago)
 
-    def calcular_costo_total(self, costo_por_credito: float) -> float:
+    def calcular_costo_total(self, costo_por_credito: float | Decimal) -> Decimal:
         """
         Calcula el costo total de la matrícula basado en la suma
         de créditos de todos los cursos inscritos multiplicado
@@ -123,11 +128,13 @@ class Matricula:
         Returns:
             El costo total calculado.
         """
-        if costo_por_credito < 0:
-            raise ValueError("El costo por crédito no puede ser negativo.")
+        costo_decimal = Decimal(str(costo_por_credito))
+        if costo_decimal < 0:
+            from modelos.excepciones import MontoInvalidoError
+            raise MontoInvalidoError("El costo por crédito no puede ser negativo.")
 
         total_creditos = self.obtener_total_creditos()
-        self._costo_total = total_creditos * costo_por_credito
+        self._costo_total = Decimal(str(total_creditos)) * costo_decimal
         return self._costo_total
 
     def obtener_total_creditos(self) -> int:
@@ -138,17 +145,18 @@ class Matricula:
             if insc.estado != "retirada"
         )
 
-    def obtener_total_pagado(self) -> float:
+    def obtener_total_pagado(self) -> Decimal:
         """Calcula el total pagado (solo pagos aprobados)."""
+        from modelos.enums import EstadoPago
         return sum(
             pago.monto
             for pago in self._pagos
-            if pago.estado == "aprobado"
-        )
+            if pago.estado == EstadoPago.APROBADO.value
+        ) or Decimal('0.0')
 
-    def obtener_saldo_pendiente(self) -> float:
+    def obtener_saldo_pendiente(self) -> Decimal:
         """Calcula el saldo pendiente de pago."""
-        return max(0, self._costo_total - self.obtener_total_pagado())
+        return max(Decimal('0.0'), self._costo_total - self.obtener_total_pagado())
 
     def esta_pagada(self) -> bool:
         """Verifica si la matrícula está completamente pagada."""
@@ -156,21 +164,21 @@ class Matricula:
 
     def activar(self) -> None:
         """Activa la matrícula (cambia de pendiente a activa)."""
-        if self._estado != "pendiente":
-            raise ValueError("Solo se pueden activar matrículas en estado pendiente.")
-        self._estado = "activa"
+        if self._estado != EstadoMatricula.PENDIENTE.value:
+            raise TransicionEstadoError("Solo se pueden activar matrículas en estado pendiente.")
+        self._estado = EstadoMatricula.ACTIVA.value
 
     def cancelar(self) -> None:
         """Cancela la matrícula."""
-        if self._estado in ("finalizada", "cancelada"):
-            raise ValueError(f"No se puede cancelar una matrícula {self._estado}.")
-        self._estado = "cancelada"
+        if self._estado in (EstadoMatricula.FINALIZADA.value, EstadoMatricula.CANCELADA.value):
+            raise TransicionEstadoError(f"No se puede cancelar una matrícula {self._estado}.")
+        self._estado = EstadoMatricula.CANCELADA.value
 
     def finalizar(self) -> None:
         """Finaliza la matrícula al terminar el periodo."""
-        if self._estado != "activa":
-            raise ValueError("Solo se pueden finalizar matrículas activas.")
-        self._estado = "finalizada"
+        if self._estado != EstadoMatricula.ACTIVA.value:
+            raise TransicionEstadoError("Solo se pueden finalizar matrículas activas.")
+        self._estado = EstadoMatricula.FINALIZADA.value
 
     def __str__(self) -> str:
         return (
